@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>QuickPoll</title>
+    <style>
+        body { font-family: Arial; padding: 20px; max-width: 600px; margin: auto; }
+        h2 { margin-top: 30px; }
+        input, button { padding: 6px; margin: 5px 0; }
+        .poll { border: 1px solid #ddd; padding: 10px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<h1>QuickPoll 🗳️</h1>
+
+<!-- CREATE POLL -->
+<h2>Create Poll</h2>
+<input id="question" placeholder="Poll question"><br>
+<input class="opt" placeholder="Option 1">
+<input class="opt" placeholder="Option 2">
+<input class="opt" placeholder="Option 3"><br>
+<button onclick="createPoll()">Create</button>
+
+<!-- POLL LIST -->
+<h2>Available Polls</h2>
+<div id="pollList"></div>
+
+<!-- VOTE SECTION -->
+<h2 id="voteTitle"></h2>
+<div id="voteOptions"></div>
+
+<script>
+const API = "http://127.0.0.1:5000";
+
+async function createPoll() {
+    const question = document.getElementById("question").value;
+    const options = Array.from(document.getElementsByClassName("opt"))
+                        .map(o => o.value)
+                        .filter(v => v.trim() !== "");
+
+    if (!question || options.length < 2) {
+        alert("Question + at least 2 options needed");
+        return;
+    }
+
+    await fetch(`${API}/create_poll`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({question, options})
+    });
+
+    alert("Poll created!");
+    loadPolls();
+}
+
+async function loadPolls() {
+    const res = await fetch(`${API}/polls`);
+    const polls = await res.json();
+
+    const div = document.getElementById("pollList");
+    div.innerHTML = "";
+
+    polls.forEach(p => {
+        const d = document.createElement("div");
+        d.className = "poll";
+        d.innerHTML = `
+            <strong>${p.question}</strong><br>
+            <button onclick="loadPoll(${p.id})">Vote</button>
+        `;
+        div.appendChild(d);
+    });
+}
+
+async function loadPoll(id) {
+    const res = await fetch(`${API}/poll/${id}`);
+    const data = await res.json();
+
+    document.getElementById("voteTitle").innerText = data.poll.question;
+    const div = document.getElementById("voteOptions");
+    div.innerHTML = "";
+
+    data.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.innerText = `${opt.option_text} (${opt.votes})`;
+        btn.onclick = async () => {
+            await fetch(`${API}/vote/${opt.id}`, {method:"POST"});
+            loadPoll(id);
+        };
+        div.appendChild(btn);
+    });
+}
+
+loadPolls();
+</script>
+
+</body>
+</html>
